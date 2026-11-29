@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bespoke Nimble 9B — Autonomous Dev Loop Visualizer</title>
+  <style>
+    :root {
+      --bg-body: #020617;
+      --bg-card: #0f172a;
+      --bg-elevated: #1e293b;
+      --border: #1e293b;
+      --border-light: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --emerald: #10b981;
+      --emerald-dark: #064e3b;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --sky: #38bdf8;
+      --amber: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      padding: 24px;
+      line-height: 1.4;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .header p {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background-color: #059669;
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background-color: #10b981;
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-elevated);
+      color: var(--text-main);
+      border: 1px solid var(--border-light);
+    }
+
+    .btn-secondary:hover {
+      background-color: #334155;
+    }
+
+    /* Metrics Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .metric-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .metric-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .metric-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-sub {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .text-emerald { color: var(--emerald); }
+    .text-sky { color: var(--sky); }
+    .text-amber { color: var(--amber); }
+
+    /* Main Content Layout */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .graph-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      max-height: 410px;
+      display: block;
+    }
+
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+
+    .active-edge {
+      stroke-dasharray: 6 6;
+      animation: dashFlow 0.6s linear infinite;
+    }
+
+    /* Trace Log */
+    .log-panel {
+      display: flex;
+      flex-direction: column;
+      height: 440px;
+    }
+
+    .log-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .log-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+    }
+
+    .log-item {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-light);
+      background-color: rgba(30, 41, 59, 0.65);
+      color: #e2e8f0;
+    }
+
+    .log-item.nimble {
+      background-color: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+    /* Graph node / edge states */
+    .node rect { transition: stroke 0.2s ease, fill 0.2s ease; }
+    .node.active rect {
+      stroke: var(--sky);
+      fill: #0c2a3f;
+      filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.55));
+    }
+    #node-nimble.active rect {
+      stroke: #34d399;
+      fill: #065f46;
+      filter: drop-shadow(0 0 14px rgba(16, 185, 129, 0.7));
+    }
+    .edge { transition: stroke 0.2s ease; }
+    .edge.active-edge { stroke: var(--sky); }
+    .edge.active-edge.route { stroke: var(--emerald); }
+
+    /* Data source bar */
+    .source-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background-color: var(--bg-body);
+      border: 1px solid var(--border-light);
+      border-radius: 9px;
+      padding: 3px;
+    }
+
+    .segmented button {
+      background: transparent;
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 6px;
+    }
+
+    .segmented button[aria-pressed="true"] {
+      background-color: var(--bg-elevated);
+      color: var(--text-main);
+    }
+
+    .live-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 260px;
+    }
+
+    .live-form[hidden] { display: none; }
+
+    .live-form input {
+      background-color: var(--bg-body);
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      color: var(--text-main);
+      font-size: 0.8rem;
+      padding: 8px 10px;
+      min-width: 0;
+    }
+
+    .live-form input:focus {
+      outline: 2px solid rgba(56, 189, 248, 0.5);
+      outline-offset: 1px;
+    }
+
+    #streamUrl {
+      flex: 2 1 240px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    #specInput { flex: 1.5 1 180px; }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-left: auto;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--text-dim);
+      flex-shrink: 0;
+    }
+
+    .status[data-state="demo"] .status-dot { background-color: var(--amber); }
+    .status[data-state="connecting"] .status-dot { background-color: var(--sky); animation: pulse 1s ease-in-out infinite; }
+    .status[data-state="live"] .status-dot { background-color: var(--emerald); animation: pulse 1.4s ease-in-out infinite; }
+    .status[data-state="done"] .status-dot { background-color: var(--emerald); }
+    .status[data-state="error"] .status-dot { background-color: #f87171; }
+
+    @keyframes pulse {
+      50% { opacity: 0.35; }
+    }
+
+    .log-empty {
+      color: var(--text-dim);
+      font-style: italic;
+      padding: 8px 2px;
+    }
+
+    .log-item .log-time {
+      color: var(--text-dim);
+      margin-right: 8px;
+    }
+
+    .log-item.nimble .log-time { color: #34d399; }
+
+    /* Setup notes */
+    details.setup {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    details.setup summary {
+      cursor: pointer;
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    details.setup p { margin-top: 10px; }
+
+    details.setup pre {
+      margin-top: 8px;
+      background-color: var(--bg-body);
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      padding: 10px 12px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.76rem;
+      color: #e2e8f0;
+    }
+
+    details.setup code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #e2e8f0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .active-edge, .status-dot { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <div>
+        <h1>Bespoke Nimble 9B — Subagent Dev Loop</h1>
+        <p>Real-time ~100ms local gatekeeping ($0 API) vs. all-reasoning baseline</p>
+      </div>
+      <div class="controls">
+        <button id="toggleBtn" class="btn-primary" type="button">Pause Loop</button>
+        <button id="resetBtn" class="btn-secondary" type="button">Reset</button>
+      </div>
+    </div>
+
+    <!-- Data Source: Demo simulation or live SSE stream -->
+    <div class="source-bar">
+      <div class="segmented" role="group" aria-label="Data source">
+        <button id="modeDemo" type="button" aria-pressed="true">Demo</button>
+        <button id="modeLive" type="button" aria-pressed="false">Live SSE</button>
+      </div>
+      <form id="liveForm" class="live-form" hidden>
+        <input id="streamUrl" type="url" required aria-label="SSE stream URL" placeholder="http://localhost:8000/stream-loop" />
+        <input id="specInput" type="text" aria-label="Spec" placeholder="Spec" />
+        <button id="connectBtn" class="btn-primary" type="submit">Connect</button>
+      </form>
+      <div id="status" class="status" data-state="demo" role="status" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="statusText">Demo: simulated runs</span>
+      </div>
+    </div>
+
+    <!-- Live Metrics -->
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-label">Nimble Local Cost</div>
+        <div class="metric-value text-emerald">$0.00</div>
+        <div id="localTokens" class="metric-sub">0 local compute tokens</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Cloud Subagent Cost</div>
+        <div id="cloudCost" class="metric-value text-sky">$0.0000</div>
+        <div id="cloudTokens" class="metric-sub">0 paid cloud tokens</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Hybrid Elapsed Time</div>
+        <div id="hybridTime" class="metric-value">0.0s</div>
+        <div id="checksCount" class="metric-sub">0 Nimble checks (~100ms ea)</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">All-Reasoning Baseline</div>
+        <div id="baselineTime" class="metric-value text-amber">0.0s</div>
+        <div id="baselineCost" class="metric-sub">Est. $0.0000 (+3.8s/check)</div>
+      </div>
+    </div>
+
+    <!-- Graph & Execution Log -->
+    <div class="main-grid">
+      <div class="panel graph-wrapper">
+        <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg">
+          <!-- Connection Edges -->
+          <line id="edge-planner-nimble" class="edge" x1="110" y1="70" x2="300" y2="190" stroke="#334155" stroke-width="2.5" />
+          <line id="edge-nimble-coder" class="edge" x1="300" y1="190" x2="490" y2="70" stroke="#334155" stroke-width="2.5" />
+          <line id="edge-nimble-security" class="edge" x1="300" y1="190" x2="500" y2="190" stroke="#334155" stroke-width="2.5" />
+          <line id="edge-nimble-reviewer" class="edge" x1="300" y1="190" x2="490" y2="310" stroke="#334155" stroke-width="2.5" />
+          <line id="edge-nimble-deploy" class="edge" x1="300" y1="190" x2="110" y2="310" stroke="#334155" stroke-width="2.5" />
+
+          <!-- Heavy Planner -->
+          <g id="node-planner" class="node" transform="translate(30, 40)">
+            <rect width="160" height="60" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
+            <text x="80" y="26" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="bold">Heavy Planner</text>
+            <text x="80" y="44" text-anchor="middle" fill="#94a3b8" font-size="10">Cloud Reasoning (1x)</text>
+          </g>
+
+          <!-- Central Nimble Router -->
+          <g id="node-nimble" class="node" transform="translate(210, 155)">
+            <rect width="180" height="70" rx="12" fill="#064e3b" stroke="#10b981" stroke-width="2.5" />
+            <text x="90" y="28" text-anchor="middle" fill="#ecfdf5" font-size="14" font-weight="bold">Bespoke Nimble 9B</text>
+            <text x="90" y="46" text-anchor="middle" fill="#6ee7b7" font-size="11">Local Router • ~100ms • $0</text>
+          </g>
+
+          <!-- Coder Subagent -->
+          <g id="node-coder" class="node" transform="translate(410, 40)">
+            <rect width="160" height="60" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
+            <text x="80" y="26" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="bold">Coder Subagent</text>
+            <text x="80" y="44" text-anchor="middle" fill="#94a3b8" font-size="10">Implementation &amp; Tests</text>
+          </g>
+
+          <!-- Security Scanner -->
+          <g id="node-security" class="node" transform="translate(420, 160)">
+            <rect width="160" height="60" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
+            <text x="80" y="26" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="bold">Security Scanner</text>
+            <text x="80" y="44" text-anchor="middle" fill="#94a3b8" font-size="10">SAST &amp; Dependency Audit</text>
+          </g>
+
+          <!-- PR Reviewer -->
+          <g id="node-reviewer" class="node" transform="translate(410, 280)">
+            <rect width="160" height="60" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
+            <text x="80" y="26" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="bold">PR Reviewer</text>
+            <text x="80" y="44" text-anchor="middle" fill="#94a3b8" font-size="10">Diff &amp; Edge-Case Check</text>
+          </g>
+
+          <!-- Deployment Agent -->
+          <g id="node-deploy" class="node" transform="translate(30, 280)">
+            <rect width="160" height="60" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
+            <text x="80" y="26" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="bold">Deployment Agent</text>
+            <text x="80" y="44" text-anchor="middle" fill="#94a3b8" font-size="10">Staging Rollout &amp; Smoke</text>
+          </g>
+        </svg>
+      </div>
+
+
+      <!-- Execution Trace -->
+      <div class="panel log-panel">
+        <div class="log-title">Routing Trace</div>
+        <div id="logList" class="log-list" aria-live="off">
+          <div class="log-empty">Waiting for events…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live mode setup -->
+    <details class="setup">
+      <summary>Connect your LangGraph + Nimble backend (Live SSE)</summary>
+      <p>Run the FastAPI SSE bridge (<code>server.py</code>) next to your Ollama instance:</p>
+      <pre>pip install fastapi uvicorn
+uvicorn server:app --host 0.0.0.0 --port 8000</pre>
+      <p>Switch to <strong>Live SSE</strong>, enter the stream URL (default <code>http://localhost:8000/stream-loop</code>) and press Connect.
+        Each <code>data:</code> event must be JSON with <code>node</code>, <code>label</code>, <code>localTok</code>, <code>cloudTok</code>,
+        <code>cloudUsd</code>, <code>hybridSec</code>, <code>baseSec</code> and <code>baseUsd</code>. Send <code>{"done": true}</code> to finish a run.</p>
+      <p>If the backend can't be reached, the visualizer falls back to Demo mode automatically. To reach a backend on your workstation from this
+        hosted page through a tunnel, run <code>cloudflared tunnel --url http://localhost:8000</code> and paste the tunnel URL followed by
+        <code>/stream-loop</code>. You can also open the page with <code>?sse=&lt;url&gt;</code> to connect straight away.</p>
+    </details>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // ---------- Config ----------
+      var DEFAULT_STREAM_URL = "http://localhost:8000/stream-loop";
+      var DEFAULT_SPEC = "Build rate-limited login endpoint";
+      var MAX_LOGS = 30;
+      var CONNECT_TIMEOUT_MS = 6000;
+      var STORAGE_KEY = "nimble-dev-loop:live";
+
+      var NODES = ["planner", "nimble", "coder", "security", "reviewer", "deploy"];
+
+      // Map LangGraph node names (and the shortened forms server.py emits) onto graph nodes.
+      var NODE_ALIASES = {
+        nimble: "nimble", nimble_gatekeeper: "nimble", gatekeeper: "nimble", router: "nimble",
+        planner: "planner", architect: "planner", heavy_planner: "planner", plan: "planner",
+        coder: "coder", coder_subagent: "coder", code: "coder", implement: "coder",
+        security: "security", security_scanner: "security", scanner: "security", sast: "security",
+        reviewer: "reviewer", pr_reviewer: "reviewer", pr: "reviewer", review: "reviewer", code_reviewer: "reviewer",
+        deploy: "deploy", deployer: "deploy", deployment: "deploy", deployment_agent: "deploy"
+      };
+
+      function normalizeNode(name) {
+        if (!name) return null;
+        var key = String(name).trim().toLowerCase().replace(/[\s-]+/g, "_");
+        if (NODE_ALIASES[key]) return NODE_ALIASES[key];
+        for (var i = 0; i < NODES.length; i++) {
+          if (key.indexOf(NODES[i]) !== -1) return NODES[i];
+        }
+        return null;
+      }
+
+      // ---------- DOM ----------
+      var $ = function (id) { return document.getElementById(id); };
+      var el = {
+        toggleBtn: $("toggleBtn"), resetBtn: $("resetBtn"),
+        modeDemo: $("modeDemo"), modeLive: $("modeLive"),
+        liveForm: $("liveForm"), streamUrl: $("streamUrl"), specInput: $("specInput"), connectBtn: $("connectBtn"),
+        status: $("status"), statusText: $("statusText"),
+        localTokens: $("localTokens"), cloudCost: $("cloudCost"), cloudTokens: $("cloudTokens"),
+        hybridTime: $("hybridTime"), checksCount: $("checksCount"),
+        baselineTime: $("baselineTime"), baselineCost: $("baselineCost"),
+        logList: $("logList")
+      };
+
+      // ---------- State ----------
+      var totals, logs, activeNode, prevNode;
+      var mode = "demo";          // "demo" | "live"
+      var demoRunning = true;
+      var demoTimer = null, demoQueue = [];
+      var source = null, connectTimer = null, liveReceived = 0;
+
+      function resetState() {
+        totals = { localTok: 0, cloudTok: 0, cloudUsd: 0, hybridSec: 0, baseSec: 0, baseUsd: 0, checks: 0 };
+        logs = [];
+        activeNode = null;
+        prevNode = null;
+        clearGraph();
+        render();
+      }
+
+      // ---------- Rendering ----------
+      var fmtInt = function (n) { return Math.round(n).toLocaleString("en-US"); };
+
+      function render() {
+        el.localTokens.textContent = fmtInt(totals.localTok) + " local compute tokens";
+        el.cloudCost.textContent = "$" + totals.cloudUsd.toFixed(4);
+        el.cloudTokens.textContent = fmtInt(totals.cloudTok) + " paid cloud tokens";
+        el.hybridTime.textContent = totals.hybridSec.toFixed(1) + "s";
+        el.checksCount.textContent = fmtInt(totals.checks) + " Nimble check" + (totals.checks === 1 ? "" : "s") + " (~100ms ea)";
+        el.baselineTime.textContent = totals.baseSec.toFixed(1) + "s";
+        el.baselineCost.textContent = "Est. $" + totals.baseUsd.toFixed(4) + " (+3.8s/check)";
+        renderLogs();
+      }
+
+      function renderLogs() {
+        el.logList.textContent = "";
+        if (!logs.length) {
+          var empty = document.createElement("div");
+          empty.className = "log-empty";
+          empty.textContent = mode === "live" ? "Waiting for stream events…" : "Waiting for events…";
+          el.logList.appendChild(empty);
+          return;
+        }
+        var frag = document.createDocumentFragment();
+        logs.forEach(function (entry) {
+          var item = document.createElement("div");
+          item.className = "log-item" + (entry.isNimble ? " nimble" : "");
+          var t = document.createElement("span");
+          t.className = "log-time";
+          t.textContent = entry.time;
+          item.appendChild(t);
+          item.appendChild(document.createTextNode(entry.text));
+          frag.appendChild(item);
+        });
+        el.logList.appendChild(frag);
+      }
+
+      function clearGraph() {
+        NODES.forEach(function (n) { $("node-" + n).classList.remove("active"); });
+        document.querySelectorAll(".edge").forEach(function (e) { e.classList.remove("active-edge", "route"); });
+      }
+
+      function edgeFor(node) {
+        if (!node || node === "nimble") return null;
+        return $(node === "planner" ? "edge-planner-nimble" : "edge-nimble-" + node);
+      }
+
+      function highlight(node, routeTarget) {
+        clearGraph();
+        if (!node) return;
+        $("node-" + node).classList.add("active");
+        if (node === "nimble") {
+          // Show the hand-off into Nimble and, when known, the route it chose.
+          var incoming = edgeFor(prevNode);
+          if (incoming) incoming.classList.add("active-edge");
+          var outgoing = edgeFor(routeTarget);
+          if (outgoing) outgoing.classList.add("active-edge", "route");
+        } else {
+          var edge = edgeFor(node);
+          if (edge) edge.classList.add("active-edge");
+        }
+      }
+
+      function setStatus(state, text) {
+        el.status.setAttribute("data-state", state);
+        el.statusText.textContent = text;
+      }
+
+      // ---------- Event handling (shared by Demo + Live) ----------
+      var num = function (v) { var n = Number(v); return isFinite(n) ? n : 0; };
+
+      function applyEvent(data) {
+        var node = normalizeNode(data.node);
+        var isNimble = node === "nimble";
+        var label = data.label != null ? String(data.label) : (data.node || "event");
+
+        // Nimble labels look like "Nimble -> coder (95ms, $0)"; extract the routed target.
+        var routeTarget = data.next ? normalizeNode(data.next) : null;
+        if (isNimble && !routeTarget) {
+          var m = /->\s*([A-Za-z_\- ]+)/.exec(label);
+          if (m) routeTarget = normalizeNode(m[1]);
+        }
+
+        totals.localTok += num(data.localTok);
+        totals.cloudTok += num(data.cloudTok);
+        totals.cloudUsd += num(data.cloudUsd);
+        totals.hybridSec += num(data.hybridSec);
+        totals.baseSec += num(data.baseSec);
+        totals.baseUsd += num(data.baseUsd);
+        if (isNimble) totals.checks += 1;
+
+        logs.unshift({ time: totals.hybridSec.toFixed(1) + "s", text: label, isNimble: isNimble });
+        if (logs.length > MAX_LOGS) logs.length = MAX_LOGS;
+
+        if (node) {
+          if (activeNode && activeNode !== node) prevNode = activeNode;
+          activeNode = node;
+        }
+        highlight(activeNode, routeTarget);
+        render();
+      }
+
+      // ---------- Demo simulation ----------
+      var rand = function (min, max) { return min + Math.random() * (max - min); };
+      var LABELS = { planner: "planner", coder: "coder", security: "security", reviewer: "reviewer", deploy: "deploy" };
+
+      function nimbleEvt(next) {
+        var ms = Math.round(rand(78, 135));
+        return {
+          node: "nimble", next: next === "END" ? null : next,
+          label: "Nimble -> " + (LABELS[next] || next) + " (" + ms + "ms, $0)",
+          localTok: Math.round(rand(610, 760)), cloudTok: 0, cloudUsd: 0,
+          hybridSec: ms / 1000, baseSec: 3.8, baseUsd: 0.008
+        };
+      }
+
+      function cloudEvt(node, text, sec) {
+        var s = sec || rand(1.3, 3.1);
+        var tok = Math.round(rand(1150, 1700));
+        var usd = tok * 0.0000079;
+        return {
+          node: node, label: text + " (" + s.toFixed(2) + "s)",
+          localTok: 0, cloudTok: tok, cloudUsd: usd,
+          hybridSec: s, baseSec: s, baseUsd: usd
+        };
+      }
+
+      function buildDemoRun() {
+        var spec = (el.specInput.value || DEFAULT_SPEC).trim();
+        var run = [cloudEvt("planner", "Heavy Planner drafted 4-step plan for “" + spec + "”", rand(2.2, 3.4))];
+        run.push(nimbleEvt("coder"));
+        run.push(cloudEvt("coder", "Coder Subagent implemented handler + 12 unit tests"));
+        run.push(nimbleEvt("security"));
+        if (Math.random() < 0.4) {
+          run.push(cloudEvt("security", "Security Scanner flagged missing brute-force lockout"));
+          run.push(nimbleEvt("coder"));
+          run.push(cloudEvt("coder", "Coder Subagent patched lockout counter + tests"));
+          run.push(nimbleEvt("security"));
+        }
+        run.push(cloudEvt("security", "Security Scanner: 0 high-severity findings"));
+        run.push(nimbleEvt("reviewer"));
+        if (Math.random() < 0.3) {
+          run.push(cloudEvt("reviewer", "PR Reviewer requested changes: unhandled null token"));
+          run.push(nimbleEvt("coder"));
+          run.push(cloudEvt("coder", "Coder Subagent fixed null-token edge case"));
+          run.push(nimbleEvt("reviewer"));
+        }
+        run.push(cloudEvt("reviewer", "PR Reviewer approved diff (2 nits)"));
+        run.push(nimbleEvt("deploy"));
+        run.push(cloudEvt("deploy", "Deployment Agent: staging rollout + smoke tests green"));
+        run.push(nimbleEvt("END"));
+        return run;
+      }
+
+      function demoTick() {
+        demoTimer = null;
+        if (mode !== "demo" || !demoRunning) return;
+        if (!demoQueue.length) demoQueue = buildDemoRun();
+        var evt = demoQueue.shift();
+        applyEvent(evt);
+        demoTimer = setTimeout(demoTick, evt.node === "nimble" ? 650 : 1150);
+      }
+
+      function stopDemo() {
+        if (demoTimer) clearTimeout(demoTimer);
+        demoTimer = null;
+      }
+
+      function startDemo() {
+        stopDemo();
+        demoRunning = true;
+        updateToggle();
+        demoTimer = setTimeout(demoTick, 300);
+      }
+
+      // ---------- Live SSE ----------
+      function closeSource() {
+        if (connectTimer) clearTimeout(connectTimer);
+        connectTimer = null;
+        if (source) {
+          source.onopen = source.onmessage = source.onerror = null;
+          source.close();
+          source = null;
+        }
+        el.connectBtn.textContent = "Connect";
+      }
+
+      function buildStreamUrl() {
+        var raw = (el.streamUrl.value || "").trim();
+        try {
+          var url = new URL(raw, window.location.href);
+          if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("bad protocol");
+          var spec = (el.specInput.value || "").trim();
+          if (spec) url.searchParams.set("spec", spec);
+          return url.toString();
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function fallbackToDemo(reason) {
+        closeSource();
+        setMode("demo", { keepStatus: true });
+        setStatus("error", reason + " — running demo instead");
+      }
+
+      function connectLive() {
+        var url = buildStreamUrl();
+        if (!url) {
+          setStatus("error", "Enter a valid http(s) stream URL");
+          el.streamUrl.focus();
+          return;
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ url: el.streamUrl.value.trim(), spec: el.specInput.value.trim() }));
+        } catch (e) { /* storage unavailable */ }
+
+        closeSource();
+        stopDemo();
+        mode = "live";
+        updateModeButtons();
+        resetState();
+        liveReceived = 0;
+        setStatus("connecting", "Connecting to " + new URL(url).host + "…");
+        el.connectBtn.textContent = "Reconnect";
+
+        var es;
+        try {
+          es = new EventSource(url);
+        } catch (e) {
+          fallbackToDemo("Could not open stream");
+          return;
+        }
+        source = es;
+        updateToggle();
+
+        connectTimer = setTimeout(function () {
+          if (source === es && liveReceived === 0) fallbackToDemo("Backend did not respond");
+        }, CONNECT_TIMEOUT_MS);
+
+        es.onopen = function () {
+          if (source !== es) return;
+          setStatus("live", "Live: streaming from " + new URL(url).host);
+        };
+
+        es.onmessage = function (event) {
+          if (source !== es) return;
+          var data;
+          try { data = JSON.parse(event.data); } catch (e) { return; }
+          if (!data || typeof data !== "object") return;
+          if (data.done) {
+            closeSource();
+            highlight(null);
+            setStatus("done", "Live run complete — " + liveReceived + " events");
+            updateToggle();
+            return;
+          }
+          liveReceived += 1;
+          if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+          setStatus("live", "Live: streaming from " + new URL(url).host);
+          applyEvent(data);
+        };
+
+        // EventSource retries forever on its own; close it so an offline backend falls back cleanly.
+        es.onerror = function () {
+          if (source !== es) return;
+          if (liveReceived === 0) {
+            fallbackToDemo("Backend unreachable");
+          } else {
+            closeSource();
+            setStatus("error", "Stream disconnected after " + liveReceived + " events");
+            updateToggle();
+          }
+        };
+      }
+
+      // ---------- Mode + controls ----------
+      function updateModeButtons() {
+        el.modeDemo.setAttribute("aria-pressed", String(mode === "demo"));
+        el.modeLive.setAttribute("aria-pressed", String(mode === "live"));
+        el.liveForm.hidden = mode !== "live";
+      }
+
+      function updateToggle() {
+        if (mode === "demo") {
+          el.toggleBtn.textContent = demoRunning ? "Pause Loop" : "Resume Loop";
+          el.toggleBtn.disabled = false;
+        } else {
+          el.toggleBtn.textContent = source ? "Stop Stream" : (liveReceived ? "Run Again" : "Start Stream");
+          el.toggleBtn.disabled = false;
+        }
+      }
+
+      function setMode(next, opts) {
+        opts = opts || {};
+        if (next === "demo") {
+          closeSource();
+          mode = "demo";
+          updateModeButtons();
+          resetState();
+          demoQueue = [];
+          startDemo();
+          if (!opts.keepStatus) setStatus("demo", "Demo: simulated runs");
+        } else {
+          stopDemo();
+          mode = "live";
+          updateModeButtons();
+          updateToggle();
+          el.streamUrl.focus();
+          if (!source) {
+            highlight(null);
+            setStatus("idle", "Live: enter your stream URL and connect");
+          }
+        }
+      }
+
+      el.modeDemo.addEventListener("click", function () { if (mode !== "demo" || source) setMode("demo"); });
+      el.modeLive.addEventListener("click", function () { if (mode !== "live") setMode("live"); });
+
+      el.liveForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        connectLive();
+      });
+
+      el.toggleBtn.addEventListener("click", function () {
+        if (mode === "demo") {
+          if (demoRunning) {
+            demoRunning = false;
+            stopDemo();
+            setStatus("demo", "Demo paused");
+          } else {
+            demoRunning = true;
+            setStatus("demo", "Demo: simulated runs");
+            demoTick();
+          }
+          updateToggle();
+        } else if (source) {
+          closeSource();
+          setStatus("idle", "Stream stopped after " + liveReceived + " events");
+          updateToggle();
+        } else {
+          connectLive();
+        }
+      });
+
+      el.resetBtn.addEventListener("click", function () {
+        if (mode === "demo") {
+          demoQueue = [];
+          resetState();
+          if (demoRunning) startDemo();
+        } else {
+          closeSource();
+          resetState();
+          setStatus("idle", "Live: enter your stream URL and connect");
+          updateToggle();
+        }
+      });
+
+      window.addEventListener("beforeunload", closeSource);
+
+      // ---------- Init ----------
+      var saved = {};
+      try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {}; } catch (e) { saved = {}; }
+      var params = new URLSearchParams(window.location.search);
+      el.streamUrl.value = params.get("sse") || saved.url || DEFAULT_STREAM_URL;
+      el.specInput.value = params.get("spec") || saved.spec || DEFAULT_SPEC;
+
+      resetState();
+      if (params.get("sse")) {
+        connectLive();
+      } else {
+        startDemo();
+      }
+    })();
+  </script>
+</body>
+</html>
